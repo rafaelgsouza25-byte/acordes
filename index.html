@@ -3466,7 +3466,7 @@
           $("v-msg").innerHTML = "<b>Você já analisou esta música.</b> Os acordes acompanham o vídeo. Se ele passar de onde parou, o microfone liga sozinho para completar.";
           return true;
         }
-        V.synced = false; V.D = null; renderV(true);
+        V.synced = false; V.D = null; renderV(true); refreshTitle();
         return false;
       };
       $("vd-play").addEventListener("click", function(){
