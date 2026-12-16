@@ -377,6 +377,33 @@
       .ps-k svg{display:block;width:100%;height:auto;margin:4px 0 2px}
       .ps-k .nt{font-size:8.5pt;color:#333}
       .ps-foot{margin-top:14px;font-size:8pt;color:#666;border-top:1px solid #bbb;padding-top:6px}
+
+      /* Correção de acordes */
+      .pill-btn{height:32px;display:inline-flex;align-items:center;gap:6px;padding:0 12px;border-radius:999px;border:1px solid var(--line2);background:var(--s2);color:var(--ink);font-size:12.5px;font-weight:600}
+      .pill-btn svg{width:15px;height:15px}
+      .pill-btn[aria-pressed=true]{background:var(--amber);color:var(--amber-dk);border-color:var(--amber)}
+      .vgrid.editing .vc,.seq.editing .chip{outline:1.5px dashed #8F7B4E;outline-offset:-3px}
+      .vc em.vpart{position:absolute;left:8px;top:3px;font-style:normal;font-family:Inter,sans-serif;font-size:9.5px;font-weight:700;color:var(--green);letter-spacing:.02em;max-width:calc(100% - 10px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .vc.haspart{padding-top:12px}
+      .ed-prev{display:flex;align-items:center;justify-content:space-between;gap:10px}
+      .ed-name{display:block;font-family:var(--disp);font-size:40px;font-weight:700;line-height:1;color:var(--amber)}
+      .ed-name small{font-size:.55em}
+      .ed-piano{height:64px}
+      .ed-lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px}
+      .ed-roots{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}
+      .ed-types{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+      .ed-roots button,.ed-types button{min-height:44px;border:1.5px solid transparent;border-radius:11px;background:var(--s2);font-family:var(--disp);font-weight:600;font-size:15px;line-height:1.1;padding:2px 4px}
+      .ed-types button small{display:block;font-family:Inter,sans-serif;font-size:9.5px;font-weight:500;color:var(--muted)}
+      .ed-roots button[aria-pressed=true],.ed-types button[aria-pressed=true]{border-color:var(--amber);background:var(--amber-bg);color:#FFE3A3}
+      .ps-part{break-inside:avoid;margin-bottom:10px}
+      .ps-part h3{font-family:Georgia,"Times New Roman",serif;font-size:15pt;font-weight:400;margin:12px 0 6px;color:#111}
+      .ps-tab{border-collapse:collapse;font-size:11pt}
+      .ps-tab th,.ps-tab td{border:1px solid #c8c8c8;padding:5px 10px;text-align:left;min-width:62px}
+      .ps-tab th{background:#efefef;font-weight:500;color:#555}
+      .ps-tab td:first-child,.ps-tab th:first-child{min-width:40px;color:#555}
+      .ps-tab td b{font-family:var(--disp);font-size:12.5pt}
+      .ps-tab td b small{font-size:.7em}
+      .ps-tab td span{display:block;font-size:7.5pt;color:#777}
     </style>
   </head>
   <body>
@@ -440,6 +467,7 @@
               <button type="button" data-src="mic" aria-pressed="true">Microfone</button>
               <button type="button" data-src="tab" aria-pressed="false">Som do PC</button>
             </div>
+            <button type="button" class="pill-btn" id="v-edit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Corrigir</span></button>
             <span class="vstate" id="v-state"><i></i><span>Pronto</span></span>
           </div>
           <div id="video-box">
@@ -512,6 +540,8 @@
         </div>
 
         <section class="card" id="pane-grade" role="tabpanel" aria-labelledby="tab-grade">
+          <div class="card-head" style="margin-bottom:8px"><h2>Acordes</h2><button type="button" class="pill-btn" id="seq-edit" aria-pressed="false"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Corrigir</span></button></div>
+          <p class="status small" id="seq-edit-msg" hidden>Modo correção: toque num acorde para trocar, apagar ou marcar o começo de uma parte.</p>
           <p class="key-est" id="key-est" hidden></p>
           <div class="seq" id="seq"></div>
           <p class="seq-empty" id="seq-empty">Os acordes identificados vão aparecer aqui, na ordem em que tocam.</p>
@@ -709,6 +739,40 @@
           <input class="field" id="add-name" maxlength="60" placeholder="Nova playlist" aria-label="Nome da nova playlist" />
           <button class="btn btn-primary" type="submit">Criar</button>
         </form>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet-edit" role="dialog" aria-modal="true" aria-labelledby="sh-edit-t" hidden>
+      <button class="sheet-back" type="button" data-close aria-label="Fechar"></button>
+      <div class="sheet-body">
+        <div class="sheet-head"><h2 id="sh-edit-t">Corrigir acorde</h2><button class="ghost" type="button" data-close aria-label="Fechar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="ed-prev">
+          <div><b class="ed-name" id="ed-name">C</b><span class="meta" id="ed-full"></span><span class="meta" id="ed-time"></span></div>
+          <button class="btn sm" type="button" id="ed-play">Ouvir</button>
+        </div>
+        <div class="mpiano ed-piano" id="ed-piano" aria-hidden="true"></div>
+        <div><span class="ed-lbl" id="ed-roots-l">Nota</span><div class="ed-roots" id="ed-roots" role="group" aria-labelledby="ed-roots-l"></div></div>
+        <div><span class="ed-lbl" id="ed-types-l">Tipo</span><div class="ed-types" id="ed-types" role="group" aria-labelledby="ed-types-l"></div></div>
+        <div><label class="ed-lbl" for="ed-part">Começa uma parte aqui? (opcional)</label><input class="field" id="ed-part" maxlength="30" placeholder="Ex.: Intro, I Parte, Refrão" style="width:100%" /></div>
+        <div class="ctrl-row">
+          <button class="btn btn-primary" type="button" id="ed-save">Salvar</button>
+          <button class="btn danger-btn" type="button" id="ed-del">Apagar acorde</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet" id="sheet-print" role="dialog" aria-modal="true" aria-labelledby="sh-print-t" hidden>
+      <button class="sheet-back" type="button" data-close aria-label="Fechar"></button>
+      <div class="sheet-body">
+        <div class="sheet-head"><h2 id="sh-print-t">Imprimir acordes</h2><button class="ghost" type="button" data-close aria-label="Fechar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <p class="status">A folha sai separada pelas partes que você marcou (no modo Corrigir), em linhas, e no fim vem como tocar cada acorde no teclado.</p>
+        <div><span class="ed-lbl" id="pr-n-l">Acordes por linha</span>
+          <div class="seg" role="group" aria-labelledby="pr-n-l" id="pr-n">
+            <button type="button" data-n="4" aria-pressed="true">4</button><button type="button" data-n="5" aria-pressed="false">5</button><button type="button" data-n="6" aria-pressed="false">6</button>
+          </div></div>
+        <button class="toggle-row" type="button" id="pr-time" aria-pressed="false"><span class="box"></span>Mostrar o minuto de cada acorde</button>
+        <button class="toggle-row" type="button" id="pr-lib" aria-pressed="true"><span class="box"></span>Incluir como tocar no teclado</button>
+        <button class="btn btn-primary big" type="button" id="pr-go"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>Imprimir</button>
       </div>
     </div>
 
@@ -2671,6 +2735,9 @@
         NOTE_EN: NOTE_EN, NOTE_PT: NOTE_PT,
         template: function(root, type){ return TEMPLATES[type * 12 + root] || null; },
         getSequence: function(){ return sequence; },
+        types: CHORD_TYPES.map(function(t){ return {suffix: t.suffix, name: t.name}; }),
+        playTpl: function(tpl){ try { playChord(tpl); } catch(e){} },
+        refresh: function(){ if (selectedIdx >= sequence.length) selectedIdx = sequence.length - 1; playingIdx = -1; renderSequence(); },
         getState: function(){
           return {selectedIdx: selectedIdx, playingIdx: playingIdx, listening: listening, listenMode: listenMode,
                   aiRecording: aiRecording, aiBusy: aiBusy, analysisMode: analysisMode};
@@ -2733,7 +2800,9 @@
           lastAiNotes = null; aiNotesSource = null; selectedNoteIdx = -1; playingNoteSet = {}; playingNoteKey = "";
           els.noteInfo.hidden = true;
           sequence = (list || []).map(function(c){
-            return {tpl: TEMPLATES[c.y * 12 + c.r], time: c.t, end: c.e, source: "saved"};
+            var en = {tpl: TEMPLATES[c.y * 12 + c.r], time: c.t, end: c.e, source: "saved"};
+            if (c.p) en.part = c.p;
+            return en;
           }).filter(function(e){ return !!e.tpl; });
           selectedIdx = sequence.length ? 0 : -1; playingIdx = -1;
           renderSequence();
@@ -2813,7 +2882,7 @@
         closeSheets();
         lastFocus = document.activeElement;
         var sh = $(id); sh.hidden = false;
-        var f = sh.querySelector("input:not([type=file]),.sheet-body button");
+        var f = /^sheet-(yt|add|item)$/.test(id) ? sh.querySelector("input:not([type=file]),.sheet-body button") : sh.querySelector(".sheet-body button");
         if (f) setTimeout(function(){ try { f.focus(); } catch(e){} }, 30);
       }
       function closeSheets(){
@@ -2860,7 +2929,9 @@
         }
         rec.updated = Date.now();
         rec.chords = seq.map(function(e){
-          return {r: e.tpl.root, y: e.tpl.type, t: e.time != null ? Math.round(e.time * 100) / 100 : null, e: e.end != null ? Math.round(e.end * 100) / 100 : null};
+          var o = {r: e.tpl.root, y: e.tpl.type, t: e.time != null ? Math.round(e.time * 100) / 100 : null, e: e.end != null ? Math.round(e.end * 100) / 100 : null};
+          if (e.part) o.p = e.part;
+          return o;
         });
         rec.key = currentKey();
         if (session.source === "youtube" && !rec.videoId) rec.videoId = core.getVideoId();
@@ -3032,13 +3103,24 @@
         });
         return sv + labels + "</svg>";
       }
+      var K_PRINT = "dat_print_v1";
+      var PR = store.get(K_PRINT, {n: 4, time: false, lib: true});
       function buildPrint(){
         var seq = core.getSequence();
         if (!seq.length) return false;
         var timed = seq.every(function(e){ return e.time != null; });
         var list = timed ? seq.slice().sort(function(a, b){ return a.time - b.time; }) : seq.slice();
         var order = [];
-        list.forEach(function(e){ if (!order.length || order[order.length - 1].tpl !== e.tpl) order.push(e); });
+        list.forEach(function(e){
+          var last = order[order.length - 1];
+          if (!last || last.tpl !== e.tpl || e.part) order.push(e);
+        });
+        /* partes: cada acorde marcado abre uma nova */
+        var parts = [];
+        order.forEach(function(e, i){
+          if (i === 0 || e.part) parts.push({name: e.part || "", items: []});
+          parts[parts.length - 1].items.push(e);
+        });
         var rec = session ? findRec(session.id) : null;
         var title = rec ? rec.title : (core.getVideoTitle() || $("song-title").textContent || "Acordes");
         var key = currentKey();
@@ -3046,29 +3128,178 @@
         var meta = [];
         if (key) meta.push("Tom: " + esc(key));
         if (V && V.on && V.bpm) meta.push("BPM ≈ " + Math.round(60 / V.bpm));
-        meta.push(order.length + " acordes na sequência");
+        meta.push(order.length + " acordes");
         meta.push(esc(new Date().toLocaleDateString("pt-BR")));
         if (vid) meta.push("youtu.be/" + esc(vid));
-        var uniq = [], seen = {};
-        order.forEach(function(e){ var k = e.tpl.root + ":" + e.tpl.type; if (!seen[k]){ seen[k] = true; uniq.push(e.tpl); } });
+        var n = PR.n || 4;
         var h = '<div class="ps-head"><div><h1>' + esc(title) + '</h1><div class="ps-meta">' + meta.join(" · ") + '</div></div><div class="ps-brand">Cifras <span>IA</span></div></div>';
-        h += "<h2>Acordes na ordem em que tocam</h2><div class=\"ps-seq\">";
-        order.forEach(function(e){
-          h += '<div class="ps-c"><b>' + chordHtml(e.tpl.root, e.tpl.type) + "</b>" + (e.time != null ? "<span>" + fmtTime(e.time) + "</span>" : "") + "</div>";
+        parts.forEach(function(p, pi){
+          h += '<div class="ps-part">';
+          if (p.name) h += "<h3>" + esc(p.name) + "</h3>";
+          else if (parts.length > 1) h += "<h3>" + (pi === 0 ? "Início" : "Parte " + (pi + 1)) + "</h3>";
+          h += '<table class="ps-tab"><thead><tr><th>Linha</th>';
+          for (var c = 1; c <= n; c++) h += "<th>" + c + "º</th>";
+          h += "</tr></thead><tbody>";
+          for (var r0 = 0, line = 1; r0 < p.items.length; r0 += n, line++){
+            h += "<tr><td>" + line + "</td>";
+            for (var k = 0; k < n; k++){
+              var e = p.items[r0 + k];
+              h += "<td>" + (e ? "<b>" + chordHtml(e.tpl.root, e.tpl.type) + "</b>" + (PR.time && e.time != null ? "<span>" + fmtTime(e.time) + "</span>" : "") : "") + "</td>";
+            }
+            h += "</tr>";
+          }
+          h += "</tbody></table></div>";
         });
-        h += "</div><h2>Como tocar no teclado (" + uniq.length + (uniq.length === 1 ? " acorde" : " acordes") + ")</h2><div class=\"ps-lib\">";
-        uniq.forEach(function(t){
-          h += '<div class="ps-k"><b>' + chordHtml(t.root, t.type) + '</b><span class="nm">' + esc(t.full) + "</span>" + keyboardSvg(t) +
-               '<div class="nt">Notas: ' + t.notes.map(function(n){ return NOTE_EN[n] + " (" + NOTE_PT[n] + ")"; }).join(" · ") + "</div></div>";
-        });
-        h += '</div><p class="ps-foot">Amarelo: nota fundamental. Azul: outras notas do acorde. Números: dedos da mão direita (1 = polegar). Acordes detectados automaticamente pelo Cifras IA: confira de ouvido.</p>';
+        if (PR.lib !== false){
+          var uniq = [], seen = {};
+          order.forEach(function(e){ var kk = e.tpl.root + ":" + e.tpl.type; if (!seen[kk]){ seen[kk] = true; uniq.push(e.tpl); } });
+          h += "<h2>Como tocar no teclado (" + uniq.length + (uniq.length === 1 ? " acorde" : " acordes") + ')</h2><div class="ps-lib">';
+          uniq.forEach(function(t){
+            h += '<div class="ps-k"><b>' + chordHtml(t.root, t.type) + '</b><span class="nm">' + esc(t.full) + "</span>" + keyboardSvg(t) +
+                 '<div class="nt">Notas: ' + t.notes.map(function(x){ return NOTE_EN[x] + " (" + NOTE_PT[x] + ")"; }).join(" · ") + "</div></div>";
+          });
+          h += '</div><p class="ps-foot">Amarelo: nota fundamental. Azul: outras notas do acorde. Números: dedos da mão direita (1 = polegar). Acordes detectados pelo Cifras IA' + (rec && rec.edited ? " e revisados" : "") + ": confira de ouvido.</p>";
+        }
         $("print-sheet").innerHTML = h;
         return true;
       }
-      $("song-print").addEventListener("click", function(){
+      function prSync(){
+        $("pr-n").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", String(Number(b.dataset.n) === PR.n)); });
+        [["pr-time", PR.time], ["pr-lib", PR.lib !== false]].forEach(function(p){
+          $(p[0]).setAttribute("aria-pressed", String(!!p[1]));
+          $(p[0]).querySelector(".box").innerHTML = p[1] ? ICON_CHECK : "";
+        });
+      }
+      prSync();
+      $("pr-n").addEventListener("click", function(e){ var b = e.target.closest("button[data-n]"); if (!b) return; PR.n = Number(b.dataset.n); store.set(K_PRINT, PR); prSync(); });
+      $("pr-time").addEventListener("click", function(){ PR.time = !PR.time; store.set(K_PRINT, PR); prSync(); });
+      $("pr-lib").addEventListener("click", function(){ PR.lib = PR.lib === false; store.set(K_PRINT, PR); prSync(); });
+      $("pr-go").addEventListener("click", function(){
         if (!buildPrint()) return;
-        try { window.print(); } catch(e){}
+        closeSheets();
+        setTimeout(function(){ try { window.print(); } catch(e){} }, 60);
       });
+
+      /* ========== Correção de acordes ========== */
+      var EDIT = {on: false, idx: -1, time: null, root: 0, type: 0};
+      function setEdit(on){
+        if (on){
+          var st = core.getState();
+          if (st.listening || st.aiRecording){ core.stopLive(); core.ytPause(); }
+        }
+        EDIT.on = on;
+        $("vgrid").classList.toggle("editing", on);
+        $("seq").classList.toggle("editing", on);
+        ["v-edit", "seq-edit"].forEach(function(id){
+          $(id).setAttribute("aria-pressed", String(on));
+          $(id).lastChild.textContent = on ? "Pronto" : "Corrigir";
+        });
+        $("seq-edit-msg").hidden = !on;
+        if (V && V.on) $("v-msg").innerHTML = on ? "<b>Modo correção.</b> Toque num quadrado para trocar o acorde, apagar, acrescentar um que faltou ou marcar onde começa uma parte (Intro, I Parte…). Toque em <b>Pronto</b> para sair." : "";
+      }
+      $("v-edit").addEventListener("click", function(){ setEdit(!EDIT.on); });
+      $("seq-edit").addEventListener("click", function(){ setEdit(!EDIT.on); });
+      function sortedSeq(){
+        var seq = core.getSequence();
+        if (seq.every(function(e){ return e.time != null; })) seq.sort(function(a, b){ return a.time - b.time; });
+        return seq;
+      }
+      function editFromCell(i){
+        var c0 = V.origin + i * V.D, c1 = c0 + V.D, E = V.E, start = -1, cov = -1;
+        for (var k = 0; k < E.length; k++){
+          if (E[k].time >= c0 && E[k].time < c1){ start = k; break; }
+          if (E[k].time < c0 && (E[k].end == null || E[k].end > c0 + 0.01)) cov = k;
+        }
+        var pick = start >= 0 ? start : cov;
+        var seq = sortedSeq();
+        if (pick >= 0) openEditor(seq.indexOf(E[pick]), null);
+        else openEditor(-1, c0);
+      }
+      $("seq").addEventListener("click", function(e){
+        if (!EDIT.on) return;
+        var chip = e.target.closest(".chip"); if (!chip) return;
+        e.stopPropagation(); e.preventDefault();
+        var idx = Array.prototype.indexOf.call($("seq").children, chip);
+        openEditor(idx, null);
+      }, true);
+      (function buildEditor(){
+        $("ed-roots").innerHTML = core.NOTE_EN.map(function(nm, r){ return '<button type="button" data-r="' + r + '" aria-label="' + nm + " (" + core.NOTE_PT[r] + ')">' + nm + "</button>"; }).join("");
+        $("ed-types").innerHTML = core.types.map(function(t, i){ return '<button type="button" data-t="' + i + '">' + (t.suffix ? esc(t.suffix) : "M") + "<small>" + esc(t.name.replace(/ \(.*\)/, "")) + "</small></button>"; }).join("");
+      })();
+      function edRender(){
+        var tpl = core.template(EDIT.root, EDIT.type);
+        $("ed-name").innerHTML = chordHtml(EDIT.root, EDIT.type);
+        $("ed-full").textContent = tpl.full + " · " + tpl.notes.map(function(x){ return NOTE_EN[x]; }).join(" · ");
+        miniPiano($("ed-piano"), tpl);
+        $("ed-roots").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", String(Number(b.dataset.r) === EDIT.root)); });
+        $("ed-types").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", String(Number(b.dataset.t) === EDIT.type)); });
+      }
+      function openEditor(idx, time){
+        var seq = core.getSequence();
+        EDIT.idx = idx; EDIT.time = time;
+        var e = idx >= 0 ? seq[idx] : null;
+        if (e){ EDIT.root = e.tpl.root; EDIT.type = e.tpl.type; }
+        else {
+          var prev = null;
+          for (var k = 0; k < seq.length; k++) if (seq[k].time != null && seq[k].time <= time) prev = seq[k];
+          EDIT.root = prev ? prev.tpl.root : 0; EDIT.type = prev ? prev.tpl.type : 0;
+        }
+        $("sh-edit-t").textContent = e ? "Corrigir acorde" : "Acrescentar acorde";
+        var t = e ? e.time : time;
+        $("ed-time").textContent = t != null ? "No minuto " + fmtTime(t) : "";
+        $("ed-part").value = e && e.part ? e.part : "";
+        $("ed-del").hidden = !e;
+        edRender();
+        openSheet("sheet-edit");
+      }
+      $("ed-roots").addEventListener("click", function(e){ var b = e.target.closest("button[data-r]"); if (!b) return; EDIT.root = Number(b.dataset.r); edRender(); });
+      $("ed-types").addEventListener("click", function(e){ var b = e.target.closest("button[data-t]"); if (!b) return; EDIT.type = Number(b.dataset.t); edRender(); });
+      $("ed-play").addEventListener("click", function(){ core.playTpl(core.template(EDIT.root, EDIT.type)); });
+      function tidy(seq){
+        /* junta vizinhos iguais (sem marca de parte no segundo) e acerta os finais */
+        for (var i = seq.length - 1; i > 0; i--){
+          if (seq[i].tpl === seq[i - 1].tpl && !seq[i].part){ seq[i - 1].end = seq[i].end; seq.splice(i, 1); }
+        }
+        for (var j = 0; j + 1 < seq.length; j++){
+          if (seq[j].time != null && seq[j + 1].time != null && (seq[j].end == null || seq[j].end > seq[j + 1].time)) seq[j].end = seq[j + 1].time;
+        }
+      }
+      function afterEdit(){
+        var rec = session ? findRec(session.id) : null;
+        if (session) session.first = core.getSequence()[0];
+        if (rec) rec.edited = true;
+        core.refresh();
+        if (V && V.on){ V.D = V.D || null; renderV(true); }
+      }
+      $("ed-save").addEventListener("click", function(){
+        var seq = core.getSequence(), tpl = core.template(EDIT.root, EDIT.type);
+        var part = $("ed-part").value.trim();
+        if (EDIT.idx >= 0){
+          var e = seq[EDIT.idx]; if (!e) return;
+          e.tpl = tpl;
+          if (part) e.part = part; else delete e.part;
+        } else {
+          var ne = {tpl: tpl, time: EDIT.time, end: null, source: "saved"};
+          if (part) ne.part = part;
+          seq.push(ne);
+          sortedSeq();
+        }
+        tidy(sortedSeq());
+        closeSheets();
+        afterEdit();
+      });
+      $("ed-del").addEventListener("click", function(){
+        var seq = core.getSequence();
+        if (EDIT.idx < 0 || !seq[EDIT.idx]) return;
+        var gone = seq.splice(EDIT.idx, 1)[0];
+        var prev = seq[EDIT.idx - 1];
+        if (prev && gone.end != null) prev.end = gone.end;
+        if (gone.part && seq[EDIT.idx] && !seq[EDIT.idx].part) seq[EDIT.idx].part = gone.part;
+        tidy(sortedSeq());
+        closeSheets();
+        afterEdit();
+      });
+      $("song-print").addEventListener("click", function(){ if (core.getSequence().length) openSheet("sheet-print"); });
 
 
       /* Abas Grade / Notas */
@@ -3525,7 +3756,8 @@
           while (ei < E.length && E[ei].time < c1){ if (start < 0) start = ei; cov = ei; ei++; }
           var covering = cov >= 0 && (E[cov].end == null || E[cov].end > c0 + 0.01) ? cov : -1;
           var cls = "vc", label = "", name = "";
-          if (start >= 0){ cls += " has"; label = chordHtml(E[start].tpl.root, E[start].tpl.type); name = E[start].tpl.label; }
+          if (start >= 0){ cls += " has"; label = chordHtml(E[start].tpl.root, E[start].tpl.type); name = E[start].tpl.label;
+            if (E[start].part){ cls += " haspart"; label = '<em class="vpart">' + esc(E[start].part) + "</em>" + label; name = E[start].part + ": " + name; } }
           else if (covering >= 0 && i % 4 === 0){ cls += " cont"; label = chordHtml(E[covering].tpl.root, E[covering].tpl.type); name = E[covering].tpl.label; }
           html.push('<button type="button" class="' + cls + '" data-i="' + i + '" aria-label="' + fmtTime(c0) + (name ? ", " + esc(name) : "") + '">' + label + '<i class="cur"></i></button>');
         }
@@ -3618,6 +3850,7 @@
       $("vgrid").addEventListener("click", function(e){
         var b = e.target.closest(".vc"); if (!b) return;
         var i = Number(b.dataset.i);
+        if (EDIT.on){ editFromCell(i); return; }
         core.ytSeek(V.origin + i * V.D + 0.02);
         V.userScrollAt = 0;
       });
