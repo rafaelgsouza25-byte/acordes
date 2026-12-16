@@ -767,6 +767,9 @@
         }
       });
 
+      var HARM = {lead: 0.08, bass: 0.08, alpha: 0.2, win: 1.2, minRun: 0.8, ext: 0.03, dom: 1.8, domLive: 3, useDom: 1.8};
+      function gateFloor(p){ return p * 0.02; }
+      window.__harm = HARM;
       function classify(chroma, bassPc){
         var norm = Math.sqrt(chroma.reduce(function(s,x){ return s + x*x; }, 0));
         if (!norm || !isFinite(norm)) return null;
@@ -775,7 +778,7 @@
         for (var i = 0; i < TEMPLATES.length; i++){
           var t = TEMPLATES[i], dot = 0;
           for (var j = 0; j < 12; j++) dot += c[j] * t.vec[j];
-          var score = dot - CHORD_TYPES[t.type].penalty + (t.root === bassPc ? 0.04 : 0);
+          var score = dot - CHORD_TYPES[t.type].penalty - (CHORD_TYPES[t.type].intervals.length > 3 ? HARM.ext : 0) + (t.root === bassPc ? HARM.bass : 0);
           if (!best || score > best.score){ if (best) second = Math.max(second, best.score); best = {tpl:t, score:score}; }
           else second = Math.max(second, score);
         }
@@ -789,10 +792,28 @@
         var chroma = new Array(12).fill(0);
         var bass = new Array(12).fill(0);
         var binHz = sampleRate / fftSize;
-        var lo = Math.max(1, Math.floor(50 / binHz));
-        var hi = Math.min(mags.length - 1, Math.ceil(4000 / binHz));
+        var lo = Math.max(1, Math.floor(55 / binHz));
+        var hi = Math.min(mags.length - 1, Math.ceil(2200 / binHz));
         var peak = 0;
         for (var p = lo; p <= hi; p++) if (mags[p] > peak) peak = mags[p];
+        /* A melodia (voz, solo) costuma ser a nota mais forte da região média-aguda.
+           Ela e os harmônicos dela pesam bem menos na conta do acorde. */
+        var leadMidi = null, mLo = Math.floor(280 / binHz), mHi = Math.min(hi, Math.ceil(1500 / binHz));
+        var pks = [];
+        for (var q = mLo + 1; q < mHi; q++){
+          if (mags[q] > gateFloor(peak) && mags[q] >= mags[q - 1] && mags[q] >= mags[q + 1]) pks.push(q);
+        }
+        if (pks.length){
+          pks.sort(function(a, b){ return mags[b] - mags[a]; });
+          var m1 = 69 + 12 * Math.log2((pks[0] * binHz) / 440), r1 = Math.round(m1), second = 0;
+          for (var u = 1; u < pks.length; u++){
+            var mu = Math.round(69 + 12 * Math.log2((pks[u] * binHz) / 440)), du = mu - r1;
+            if (du === 0 || du === 12 || du === 19 || du === 24 || du === -12) continue; /* harmônico da mesma nota */
+            second = mags[pks[u]]; break;
+          }
+          /* só é melodia se estiver claramente acima do acompanhamento */
+          if (mags[pks[0]] >= HARM.useDom * second) leadMidi = r1;
+        }
         // Gate out the noise floor / spectral leakage far below the peak:
         // summing every bin would bury the chord tones in background energy.
         var gate = peak * 0.004;
@@ -804,10 +825,14 @@
           var nearest = Math.round(midi);
           var dev = Math.abs(midi - nearest);            // 0..0.5 semitone
           var tuneW = Math.exp(-(dev * dev) / (2 * 0.16 * 0.16));
-          var freqW = freq < 1200 ? 1 : Math.max(0.25, 1200 / freq);
+          var freqW = freq < 90 ? 0.7 : (freq <= 520 ? 1 : (freq <= 1100 ? 1 - 0.55 * (freq - 520) / 580 : 0.45 * Math.pow(1100 / freq, 1.5)));
+          if (leadMidi !== null){
+            var dl = nearest - leadMidi;
+            if (dl === 0 || dl === 12 || dl === 19 || dl === 24) freqW *= HARM.lead;
+          }
           var pc = ((nearest % 12) + 12) % 12;
           chroma[pc] += mag * tuneW * freqW;
-          if (freq < 240) bass[pc] += mag * tuneW;
+          if (freq < 260) bass[pc] += mag * tuneW;
         }
         var bassPc = -1, bassMax = 0;
         for (var k = 0; k < 12; k++) if (bass[k] > bassMax){ bassMax = bass[k]; bassPc = k; }
@@ -1237,6 +1262,10 @@
       function addToSequence(tpl, time, source){
         var last = sequence[sequence.length - 1];
         if (last && last.tpl === tpl && source !== "file") return;
+        var prev2 = sequence[sequence.length - 2];
+        if (source !== "file" && last && prev2 && prev2.tpl === tpl && last.time != null && time != null && time - last.time < 0.9 && time >= last.time){
+          sequence.pop(); prev2.end = null; selectedIdx = sequence.length - 1; renderSequence(); return;
+        }
         if (last && last.end == null && last.time != null && time != null && time > last.time) last.end = time;
         sequence.push({tpl: tpl, time: time, source: source});
         selectedIdx = sequence.length - 1;
@@ -1863,9 +1892,10 @@
         for (var b = 0; b < freqData.length; b++){
           mags[b] = Math.pow(10, freqData[b] / 20);
         }
+        HARM.useDom = HARM.domLive;
         var res = chromaFromSpectrum(mags, audioCtx.sampleRate, fftSize);
         for (var c = 0; c < 12; c++){
-          smoothChroma[c] = smoothChroma[c] * 0.62 + res.chroma[c] * 0.38;
+          smoothChroma[c] = smoothChroma[c] * (1 - HARM.alpha) + res.chroma[c] * HARM.alpha;
         }
         var best = classify(smoothChroma, res.bassPc);
         if (!best || best.score < 0.50){
@@ -1884,12 +1914,12 @@
            ~1,4s, ele entra. */
         recentCandidates.push({tpl: best.tpl, at: now, score: best.score,
           tVideo: videoTime(), tElapsed: (now - listenStart) / 1000});
-        recentCandidates = recentCandidates.filter(function(c){ return now - c.at <= 1400; });
+        recentCandidates = recentCandidates.filter(function(c){ return now - c.at <= 1600; });
         var same = recentCandidates.filter(function(c){ return c.tpl === best.tpl; });
-        if (same.length >= 3 && lastCommitted !== best.tpl){
+        if (same.length >= 4 && lastCommitted !== best.tpl){
           var span = same[same.length - 1].at - same[0].at;
           var avgSame = same.reduce(function(s,c){ return s + c.score; }, 0) / same.length;
-          if (span >= 300 && avgSame >= 0.50){
+          if (span >= 500 && avgSame >= 0.50){
             lastCommitted = best.tpl;
             var srcV = listenMode === "demo" ? "demo" : (ytLoaded ? "youtube" : "mic");
             var tV = srcV === "youtube" && same[0].tVideo != null ? same[0].tVideo : same[0].tElapsed;
@@ -1905,7 +1935,7 @@
           runScores.push(best.score);
           var sustained = now - runStart;
           var avg = runScores.reduce(function(s,x){ return s+x; },0) / runScores.length;
-          if (sustained >= 450 && avg >= 0.50 && lastCommitted !== best.tpl){
+          if (sustained >= 650 && avg >= 0.50 && lastCommitted !== best.tpl){
             lastCommitted = best.tpl;
             var source = listenMode === "demo" ? "demo" : (ytLoaded ? "youtube" : "mic");
             var t = source === "youtube" && runTpl._tVideo != null ? runTpl._tVideo : runTpl._tElapsed;
@@ -1991,6 +2021,7 @@
       });
 
       function analyzeBuffer(buffer){
+        HARM.useDom = HARM.dom;
         return new Promise(function(resolve){
           var sr = buffer.sampleRate;
           var len = buffer.length;
@@ -2042,7 +2073,7 @@
         var maxRms = sorted[n - 1] || 0;
         var gate = Math.max(median * 0.45, maxRms * 0.06, 0.004);
         // Smooth chroma with a ~0.65s moving average
-        var win = Math.max(3, Math.round(0.65 / hopSec));
+        var win = Math.max(3, Math.round(HARM.win / hopSec));
         var half = Math.floor(win / 2);
         var labels = [];
         for (var i = 0; i < n; i++){
@@ -2064,7 +2095,7 @@
           var j2 = i2;
           while (j2 + 1 < n && labels[j2 + 1] === tpl) j2++;
           var dur = (j2 - i2 + 1) * hopSec;
-          if (dur >= 0.65){
+          if (dur >= HARM.minRun){
             var last = entries[entries.length - 1];
             if (last && last.tpl === tpl && (i2 * hopSec - last.end) < 1.2){
               last.end = (j2 + 1) * hopSec;
