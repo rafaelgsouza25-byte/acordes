@@ -831,7 +831,7 @@
         }
       });
 
-      var HARM = {lead: 0.08, bass: 0.08, alpha: 0.2, win: 1.2, minRun: 0.8, ext: 0.03, dom: 1.8, domLive: 3, useDom: 1.8};
+      var HARM = {lead: 0.08, bass: 0.08, alpha: 0.2, win: 1.2, minRun: 0.8, ext: 0.03, dom: 1.8, domLive: 3, useDom: 1.8, aiWin: 0.75, aiTop: 0.4, aiMin: 0.5, aiFlick: 0.8};
       function gateFloor(p){ return p * 0.02; }
       window.__harm = HARM;
       function classify(chroma, bassPc){
@@ -2373,7 +2373,7 @@
          na janela e pela amplitude que a IA atribuiu a ela. */
       function notesToChords(notes, source){
         if (!notes.length) return [];
-        var hop = 0.25, win = 0.5;
+        var hop = 0.25, win = HARM.aiWin;
         var t0 = Math.floor(notes[0].startTimeSeconds / hop) * hop;
         var tEnd = 0;
         notes.forEach(function(n){ tEnd = Math.max(tEnd, n.startTimeSeconds + n.durationSeconds); });
@@ -2381,13 +2381,27 @@
         for (var t = t0; t < tEnd; t += hop){
           var chroma = new Array(12).fill(0);
           var bass = new Array(12).fill(0);
+          /* a nota mais aguda de cada instante quase sempre é a melodia (voz, solo):
+             ela pesa pouco quando há outras notas soando por baixo */
+          var act = [], topAt = {};
           for (var i = 0; i < notes.length; i++){
-            var n = notes[i];
-            var overlap = Math.min(n.startTimeSeconds + n.durationSeconds, t + win) -
-                          Math.max(n.startTimeSeconds, t);
-            if (overlap <= 0) continue;
+            var n0 = notes[i];
+            var ov0 = Math.min(n0.startTimeSeconds + n0.durationSeconds, t + win) - Math.max(n0.startTimeSeconds, t);
+            if (ov0 > 0) act.push({n: n0, ov: ov0});
+          }
+          for (var s = 0; s < 4; s++){
+            var tm = t + (s + 0.5) * win / 4, top = null, cnt = 0;
+            act.forEach(function(a){
+              if (a.n.startTimeSeconds <= tm && a.n.startTimeSeconds + a.n.durationSeconds > tm){ cnt++; if (!top || a.n.pitchMidi > top.pitchMidi) top = a.n; }
+            });
+            if (top && cnt >= 3 && top.pitchMidi >= 60) topAt[act.indexOf(act.filter(function(a){ return a.n === top; })[0])] = true;
+          }
+          for (var ai = 0; ai < act.length; ai++){
+            var n = act[ai].n;
+            var overlap = act[ai].ov;
             var pc = ((n.pitchMidi % 12) + 12) % 12;
             var pitchW = n.pitchMidi < 55 ? 1.25 : (n.pitchMidi > 84 ? 0.55 : 1);
+            if (topAt[ai]) pitchW *= HARM.aiTop;
             var w = overlap * (0.35 + n.amplitude) * pitchW;
             chroma[pc] += w;
             if (n.pitchMidi <= 59) bass[pc] += w * (1 + (59 - n.pitchMidi) / 24);
@@ -2408,7 +2422,7 @@
           if (!tpl){ i2++; continue; }
           var j2 = i2;
           while (j2 + 1 < labels.length && labels[j2 + 1] === tpl) j2++;
-          if ((j2 - i2 + 1) * hop >= 0.5){
+          if ((j2 - i2 + 1) * hop >= HARM.aiMin){
             var start = t0 + i2 * hop;
             var last = entries[entries.length - 1];
             if (last && last.tpl === tpl && (start - last.end) < 0.9){
@@ -2418,6 +2432,14 @@
             }
           }
           i2 = j2 + 1;
+        }
+        /* A B A com B curto: era enfeite da melodia */
+        for (var q = entries.length - 2; q >= 1; q--){
+          if (q + 1 >= entries.length) continue;
+          var mid = entries[q];
+          if (entries[q - 1].tpl === entries[q + 1].tpl && (mid.end - mid.time) < HARM.aiFlick){
+            entries[q - 1].end = entries[q + 1].end; entries.splice(q, 2);
+          }
         }
         return entries;
       }
