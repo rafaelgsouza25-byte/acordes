@@ -347,6 +347,36 @@
       .vd-main{width:54px;height:54px;border:0;border-radius:50%;background:var(--amber);color:var(--amber-dk);display:grid;place-items:center}
       .vd-main.live{background:var(--red);color:#1A0805}
       .vd-main svg{width:22px;height:22px}
+
+      /* Impressão */
+      #print-sheet{display:none}
+      @media print{
+        @page{size:A4;margin:14mm}
+        :root{color-scheme:light!important}
+        html,body{background:#fff!important;color:#111!important}
+        .app,.bars,.sheet{display:none!important}
+        body>*:not(#print-sheet){display:none!important}
+        #print-sheet{display:block!important;font:11pt/1.4 "Inter",Arial,sans-serif;color:#111}
+      }
+      .ps-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:12px}
+      .ps-head h1{font-family:var(--disp);font-size:20pt;line-height:1.15;margin:0;color:#111}
+      .ps-meta{font-size:9.5pt;color:#444;margin-top:4px}
+      .ps-brand{font-family:var(--disp);font-weight:700;font-size:11pt;white-space:nowrap;color:#111}
+      .ps-brand span{color:#B07A00}
+      #print-sheet h2{font-family:var(--disp);font-size:13pt;margin:14px 0 8px;color:#111}
+      .ps-seq{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+      .ps-c{border:1px solid #999;border-radius:5px;padding:4px 6px;break-inside:avoid}
+      .ps-c b{display:block;font-family:var(--disp);font-size:14pt;line-height:1.1}
+      .ps-c b small{font-size:.65em}
+      .ps-c span{font-size:7.5pt;color:#555}
+      .ps-lib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+      .ps-k{border:1px solid #999;border-radius:6px;padding:6px 8px;break-inside:avoid}
+      .ps-k b{font-family:var(--disp);font-size:13pt}
+      .ps-k b small{font-size:.65em}
+      .ps-k .nm{font-size:8.5pt;color:#444;margin-left:4px}
+      .ps-k svg{display:block;width:100%;height:auto;margin:4px 0 2px}
+      .ps-k .nt{font-size:8.5pt;color:#333}
+      .ps-foot{margin-top:14px;font-size:8pt;color:#666;border-top:1px solid #bbb;padding-top:6px}
     </style>
   </head>
   <body>
@@ -398,6 +428,7 @@
         <header class="top">
           <a class="icon-btn" href="#inicio" aria-label="Voltar ao início"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
           <div class="grow"><h1 class="h-song" id="song-title">Acordes</h1><span class="meta" id="song-meta">Nenhuma música ainda</span></div>
+          <button class="icon-btn" type="button" id="song-print" aria-label="Imprimir os acordes" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg></button>
           <button class="icon-btn" type="button" id="song-save" aria-label="Salvar numa playlist" disabled><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 12h12M4 18h8M18 15v6M15 18h6"/></svg></button>
         </header>
 
@@ -615,6 +646,8 @@
         <a href="#playlists" data-go="playlists"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>Playlists</a>
       </nav>
     </div>
+
+    <div id="print-sheet" aria-hidden="true"></div>
 
     <!-- ============ Janelas ============ -->
     <div class="sheet" id="sheet-yt" role="dialog" aria-modal="true" aria-labelledby="sh-yt-t" hidden>
@@ -2924,6 +2957,7 @@
         else meta = seq.length ? seq.length + " acordes" : "Nenhuma música ainda";
         $("song-meta").innerHTML = meta;
         $("song-save").disabled = !rec;
+        $("song-print").disabled = !seq.length;
       }
       function refreshNow(){
         var st = core.getState(), seq = core.getSequence();
@@ -2940,6 +2974,71 @@
         updateBars();
       }
       $("song-save").addEventListener("click", function(){ if (session) openAdd(session.id); });
+      /* ========== Impressão: acordes na ordem + como tocar no teclado ========== */
+      function keyboardSvg(tpl){
+        /* duas oitavas (C a B), acorde na posição fundamental a partir da tônica */
+        var W = [0, 2, 4, 5, 7, 9, 11], ww = 20, H = 90, bw = 12, bh = 56;
+        var pos = tpl.notes.map(function(pc, i){ var iv = (pc - tpl.root + 12) % 12; return tpl.root + iv + (i > 0 && iv === 0 ? 12 : 0); });
+        var fingers = pos.length === 3 ? [1, 3, 5] : [1, 2, 3, 5];
+        var on = {}; pos.forEach(function(p, i){ on[p] = {root: i === 0, f: fingers[i] || ""}; });
+        var sv = '<svg viewBox="0 0 ' + (14 * ww + 1) + ' ' + (H + 16) + '" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">';
+        var labels = "";
+        for (var o = 0; o < 2; o++) for (var j = 0; j < 7; j++){
+          var m = o * 12 + W[j], x = (o * 7 + j) * ww, hit = on[m];
+          sv += '<rect x="' + (x + 0.5) + '" y="0.5" width="' + ww + '" height="' + H + '" rx="2" fill="' + (hit ? (hit.root ? "#F5B83D" : "#BFD9F5") : "#fff") + '" stroke="#333" stroke-width="1"/>';
+          if (hit){
+            sv += '<text x="' + (x + ww / 2 + 0.5) + '" y="' + (H - 8) + '" font-size="10" font-weight="700" text-anchor="middle" fill="#111">' + hit.f + '</text>';
+            labels += '<text x="' + (x + ww / 2 + 0.5) + '" y="' + (H + 13) + '" font-size="10" text-anchor="middle" fill="#111">' + NOTE_EN[m % 12] + '</text>';
+          }
+        }
+        for (o = 0; o < 2; o++) [0, 1, 3, 4, 5].forEach(function(j){
+          var m = o * 12 + W[j] + 1, x = (o * 7 + j + 1) * ww - bw / 2 + 0.5, hit = on[m];
+          sv += '<rect x="' + x + '" y="0.5" width="' + bw + '" height="' + bh + '" rx="1.5" fill="' + (hit ? (hit.root ? "#E0A11F" : "#5B9BE0") : "#111") + '" stroke="#111"/>';
+          if (hit){
+            sv += '<text x="' + (x + bw / 2) + '" y="' + (bh - 6) + '" font-size="9" font-weight="700" text-anchor="middle" fill="#fff">' + hit.f + '</text>';
+            labels += '<text x="' + (x + bw / 2) + '" y="' + (H + 13) + '" font-size="10" text-anchor="middle" fill="#111">' + NOTE_EN[m % 12] + '</text>';
+          }
+        });
+        return sv + labels + "</svg>";
+      }
+      function buildPrint(){
+        var seq = core.getSequence();
+        if (!seq.length) return false;
+        var timed = seq.every(function(e){ return e.time != null; });
+        var list = timed ? seq.slice().sort(function(a, b){ return a.time - b.time; }) : seq.slice();
+        var order = [];
+        list.forEach(function(e){ if (!order.length || order[order.length - 1].tpl !== e.tpl) order.push(e); });
+        var rec = session ? findRec(session.id) : null;
+        var title = rec ? rec.title : (core.getVideoTitle() || $("song-title").textContent || "Acordes");
+        var key = currentKey();
+        var vid = (rec && rec.videoId) || core.getVideoId();
+        var meta = [];
+        if (key) meta.push("Tom: " + esc(key));
+        if (V && V.on && V.bpm) meta.push("BPM ≈ " + Math.round(60 / V.bpm));
+        meta.push(order.length + " acordes na sequência");
+        meta.push(esc(new Date().toLocaleDateString("pt-BR")));
+        if (vid) meta.push("youtu.be/" + esc(vid));
+        var uniq = [], seen = {};
+        order.forEach(function(e){ var k = e.tpl.root + ":" + e.tpl.type; if (!seen[k]){ seen[k] = true; uniq.push(e.tpl); } });
+        var h = '<div class="ps-head"><div><h1>' + esc(title) + '</h1><div class="ps-meta">' + meta.join(" · ") + '</div></div><div class="ps-brand">Cifras <span>IA</span></div></div>';
+        h += "<h2>Acordes na ordem em que tocam</h2><div class=\"ps-seq\">";
+        order.forEach(function(e){
+          h += '<div class="ps-c"><b>' + chordHtml(e.tpl.root, e.tpl.type) + "</b>" + (e.time != null ? "<span>" + fmtTime(e.time) + "</span>" : "") + "</div>";
+        });
+        h += "</div><h2>Como tocar no teclado (" + uniq.length + (uniq.length === 1 ? " acorde" : " acordes") + ")</h2><div class=\"ps-lib\">";
+        uniq.forEach(function(t){
+          h += '<div class="ps-k"><b>' + chordHtml(t.root, t.type) + '</b><span class="nm">' + esc(t.full) + "</span>" + keyboardSvg(t) +
+               '<div class="nt">Notas: ' + t.notes.map(function(n){ return NOTE_EN[n] + " (" + NOTE_PT[n] + ")"; }).join(" · ") + "</div></div>";
+        });
+        h += '</div><p class="ps-foot">Amarelo: nota fundamental. Azul: outras notas do acorde. Números: dedos da mão direita (1 = polegar). Acordes detectados automaticamente pelo Cifras IA: confira de ouvido.</p>';
+        $("print-sheet").innerHTML = h;
+        return true;
+      }
+      $("song-print").addEventListener("click", function(){
+        if (!buildPrint()) return;
+        try { window.print(); } catch(e){}
+      });
+
 
       /* Abas Grade / Notas */
       function selectTab(which){
