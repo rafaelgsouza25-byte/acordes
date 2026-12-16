@@ -9,8 +9,10 @@
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <title>Detector de Acordes para Teclado</title>
-    <meta name="claude:search" content="App de celular que detecta os acordes de uma música e mostra as notas acesas num teclado de piano. A pessoa ouve pelo microfone, analisa um arquivo de áudio ou um vídeo do YouTube, afina o instrumento e guarda as músicas em playlists. Visual escuro com destaques em amarelo âmbar e menu fixo embaixo." />
+    <meta name="application-name" content="Cifras IA" />
+    <meta name="apple-mobile-web-app-title" content="Cifras IA" />
+    <title>Cifras IA</title>
+    <meta name="claude:search" content="Cifras IA: app de celular que detecta os acordes de uma música e mostra as notas acesas num teclado de piano. A pessoa ouve pelo microfone, analisa um arquivo de áudio ou um vídeo do YouTube, afina o instrumento e guarda as músicas em playlists. Visual escuro com destaques em amarelo âmbar e menu fixo embaixo." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
@@ -299,6 +301,7 @@
       body.vmode-on .app{padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
       #vmode{gap:10px}
       .vpills{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+      .vsrc{padding:3px;border-radius:12px}.vsrc>button{min-height:32px;font-size:12px;padding:2px 10px}
       .vstate{margin-left:auto;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;background:var(--s2);font-size:12px;font-weight:600;color:var(--muted)}
       .vstate i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
       .vstate.live{color:#FFB4AC}.vstate.live i{background:var(--red);animation:pulse 1.2s ease-in-out infinite}
@@ -352,7 +355,7 @@
       <!-- ============ INÍCIO ============ -->
       <section class="screen" id="scr-inicio" aria-labelledby="t-inicio">
         <header class="top">
-          <div><span class="hello" id="hello">Olá</span><h1 id="t-inicio">Detector de acordes</h1></div>
+          <div><span class="hello" id="hello">Olá</span><h1 id="t-inicio">Cifras <span style="color:var(--amber)">IA</span></h1></div>
           <button class="icon-btn" type="button" id="help-btn" aria-label="Ajuda e dicas"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5v.01"/></svg></button>
         </header>
 
@@ -402,6 +405,10 @@
           <div class="vpills">
             <span class="pill" id="v-key" hidden></span>
             <span class="pill" id="v-bpm" hidden></span>
+            <div class="seg vsrc" role="group" aria-label="De onde vem o som" id="v-src" hidden>
+              <button type="button" data-src="mic" aria-pressed="true">Microfone</button>
+              <button type="button" data-src="tab" aria-pressed="false">Som do PC</button>
+            </div>
             <span class="vstate" id="v-state"><i></i><span>Pronto</span></span>
           </div>
           <div id="video-box">
@@ -1609,6 +1616,7 @@
 
       /* ---------- Microfone: pedido com nova tentativa e erro específico ---------- */
       function micErrorMessage(err){
+        if (err && err.tabMsg) return err.tabMsg;
         var name = err && err.name ? err.name : "";
         var keepLink = ytLoaded ? " Seu vídeo do YouTube continua carregado no topo da tela Acordes — não precisa colar de novo." : "";
         if (name === "NotAllowedError" || name === "SecurityError"){
@@ -1625,7 +1633,35 @@
         }
         return "<b>Não consegui acessar o microfone</b>" + errDetail(err) + ". Toque em <b>“▶ Iniciar”</b> para tentar de novo." + keepLink + " Se repetir, envie o arquivo de áudio (Início › Arquivo).";
       }
+      /* No computador dá para ouvir o som da própria aba (vídeo do YouTube
+         incluído) sem microfone: funciona com fone de ouvido e é mais limpo. */
+      var tabCapture = null;
+      function tabErr(html){ var e = new Error("tab"); e.name = "TabAudioError"; e.tabMsg = html; return e; }
+      function requestTabStream(){
+        if (tabCapture && tabCapture.getAudioTracks().some(function(t){ return t.readyState === "live"; })){
+          return Promise.resolve(new MediaStream(tabCapture.getAudioTracks().map(function(t){ return t.clone(); })));
+        }
+        return navigator.mediaDevices.getDisplayMedia({
+          video: {displaySurface: "browser"},
+          audio: {echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false},
+          preferCurrentTab: true, selfBrowserSurface: "include", systemAudio: "include", surfaceSwitching: "exclude"
+        }).then(function(s){
+          if (!s.getAudioTracks().length){
+            s.getTracks().forEach(function(t){ t.stop(); });
+            throw tabErr("<b>O som não veio junto.</b> Toque em ▶ de novo, escolha <b>esta guia</b> e deixe ligada a opção <b>“Compartilhar áudio da guia”</b>.");
+          }
+          s.getVideoTracks().forEach(function(t){ t.enabled = false; });
+          tabCapture = s;
+          s.getAudioTracks()[0].addEventListener("ended", function(){ s.getTracks().forEach(function(t){ t.stop(); }); if (tabCapture === s) tabCapture = null; });
+          return new MediaStream(s.getAudioTracks().map(function(t){ return t.clone(); }));
+        }, function(err){
+          if (err && err.tabMsg) throw err;
+          if (err && err.name === "NotAllowedError") throw tabErr("<b>Compartilhamento cancelado.</b> Para o app ouvir o vídeo sem microfone, toque em ▶ e escolha <b>esta guia</b> com <b>“Compartilhar áudio da guia”</b> ligado. Ou troque para <b>Microfone</b> lá em cima.");
+          throw tabErr("<b>Este navegador não deixou capturar o som da guia.</b> Use o Chrome no computador, ou troque para <b>Microfone</b> lá em cima.");
+        });
+      }
       function requestMicStream(){
+        if (window.appAudioSource === "tab" && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) return requestTabStream();
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
           var e = new Error("microfone indisponível nesta página");
           e.name = "NotSupportedError";
@@ -2598,6 +2634,7 @@
         ytPause: function(){ ytPause(); },
         ytSeek: function(t){ try { if (ytPlayer && ytReady) ytPlayer.seekTo(Math.max(0, t), true); } catch(e){} },
         isMicBusy: function(){ return micPending; },
+        hasTabAudio: function(){ return !!(tabCapture && tabCapture.getAudioTracks().some(function(t){ return t.readyState === "live"; })); },
         startMic: function(){
           if (analysisMode !== "fast") return false;
           if (listening && listenMode === "mic") return true;
@@ -3423,7 +3460,7 @@
         if (st.listening) renderV(false);
         /* parte do vídeo ainda não analisada: o microfone liga sozinho para completar */
         var cov = coverage();
-        if (V.synced && vs === 1 && !st.listening && !core.isMicBusy() && st.analysisMode === "fast" && t > cov + 1.5 && (!dur || t < dur - 1)){
+        if (V.synced && vs === 1 && !st.listening && !core.isMicBusy() && st.analysisMode === "fast" && t > cov + 1.5 && (!dur || t < dur - 1) && (window.appAudioSource !== "tab" || core.hasTabAudio())){
           if (core.startMic()) V.floor = t;
         }
         /* voltou para um trecho já anotado: desliga o microfone */
@@ -3503,6 +3540,27 @@
         renderV(true);
       });
       $("vd-close").addEventListener("click", function(){ core.stopLive(); core.closeVideo(); });
+      /* Som do PC (só no computador, onde o navegador deixa capturar a aba) */
+      var K_SRC = "dat_audio_src_v1";
+      var canTab = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) && !/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+      function setSrc(src){
+        window.appAudioSource = canTab && src === "tab" ? "tab" : "mic";
+        store.set(K_SRC, window.appAudioSource);
+        $("v-src").querySelectorAll("button").forEach(function(b){ b.setAttribute("aria-pressed", String(b.dataset.src === window.appAudioSource)); });
+      }
+      $("v-src").hidden = !canTab;
+      setSrc(store.get(K_SRC, canTab ? "tab" : "mic"));
+      $("v-src").addEventListener("click", function(e){
+        var b = e.target.closest("button[data-src]"); if (!b) return;
+        var was = window.appAudioSource;
+        setSrc(b.dataset.src);
+        if (was !== window.appAudioSource && core.getState().listening){
+          core.stopLive(); core.ytPause();
+          $("v-msg").innerHTML = window.appAudioSource === "tab"
+            ? "<b>Som do PC escolhido.</b> Toque em ▶: o Chrome vai perguntar o que compartilhar. Escolha <b>esta guia</b> e deixe <b>“Compartilhar áudio da guia”</b> ligado."
+            : "<b>Microfone escolhido.</b> Toque em ▶ com o som saindo pelas caixas (com fone de ouvido o microfone não escuta a música).";
+        }
+      });
       new MutationObserver(function(){
         var has = !!$("player-wrap").querySelector("iframe");
         if (has){ startFresh(); setV(true); if (current !== "acordes") window.appGo("acordes"); }

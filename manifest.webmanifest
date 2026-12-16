@@ -1,7 +1,7 @@
 {
-  "name": "Detector de Acordes para Teclado",
-  "short_name": "Acordes",
-  "description": "Detecta os acordes de uma música e mostra as notas no teclado. Tem afinador e playlists.",
+  "name": "Cifras IA",
+  "short_name": "Cifras IA",
+  "description": "Os acordes da música, na hora: microfone, YouTube e arquivos de áudio. Com afinador e playlists.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
@@ -37,5 +37,6 @@
       "text": "text",
       "url": "url"
     }
-  }
+  },
+  "id": "./"
 }
